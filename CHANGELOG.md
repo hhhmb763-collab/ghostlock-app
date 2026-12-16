@@ -2,6 +2,30 @@
 
 每发布一个版本，在此新增一节 `## <tag>`，Release 发布时自动取该节作为发布说明。
 
+## v1.2-honor-alin.3
+
+### 本版更新信息
+
+- 修复真机仍报 `Write 1 failed` 的真因：`compact_waiter=1` 写在
+  profile 的 route 节里，但编码时被映射成 `mcast.compact_waiter`，
+  native 的 kernel 节读不到，payload 一直按 6.6 非 compact 布局
+  构建，W1 写不进去。现修正 Kotlin 映射（multicast 的
+  compact_waiter 直达顶层），profile 顶层也补上该字段。
+- `waiter_off=160` 保持不变（逐函数栈帧复核值）。
+- 版本号随 tag 更新：versionName `1.2-honor-alin.3`。
+
+### 使用顺序
+
+1. 覆盖安装本版 APK。
+2. 重启手机冷机，启动 Shizuku，打开 LSPrivilege 授权。
+3. 确认适配通过后点击执行；一次开机只跑一次，日志可复制/导出。
+
+### 风险
+
+- 仍为候选适配，尚未真机验证成功；可能失败或重启，
+  请备份后冷机测试，失败回传导出日志。
+- 临时 root / KernelSU LKM 仅本次开机有效。
+
 ## v1.2-honor-alin.2
 
 ### 本版更新信息
