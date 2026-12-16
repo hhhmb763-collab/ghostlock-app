@@ -2,6 +2,34 @@
 
 每发布一个版本，在此新增一节 `## <tag>`，Release 发布时自动取该节作为发布说明。
 
+## v1.2-honor-alin.2
+
+### 本版更新信息
+
+- 修复真机报错 `Write 1 failed`（W1 SELinux 写失败）：上一版
+  `waiter_off=128` 少算 32 字节，multicast 路线干净完成但 stamp
+  没落到 waiter 的 task/lock 上。按本机内核逐函数栈帧复核
+  （setsockopt 链深度 0x380、futex 链深度 0x2e0），修正为
+  `waiter_off=160`。
+- 删除其他所有设备 profile（90 个文件，含 5.15/6.1/6.6/6.12
+  模板与 credential/kernelsnitch 6x 配置），仅适配 OTA 链接的
+  荣耀 ALIN-LGRP1-CHN 9.0.0.230 一台设备；共享的 execution
+  调参配置保留（native 解码需要）。
+- 版本号随 tag 更新：versionName `1.2-honor-alin.2`。
+
+### 使用顺序
+
+1. 覆盖安装本版 APK（KernelSU 管理器 v3.3.2 已装可跳过）。
+2. 重启手机冷机后，启动 Shizuku，打开 LSPrivilege 授权。
+3. 确认适配通过后点击执行；一次开机只跑一次，日志可复制/导出。
+
+### 风险
+
+- 仍为候选适配：waiter_off 修正基于静态栈帧复核 + 上一版真机
+  日志，尚未真机验证成功；可能失败或重启，请备份后冷机测试，
+  失败回传导出日志。
+- 临时 root / KernelSU LKM 仅本次开机有效。
+
 ## v1.2-honor-alin.1
 
 ### 本版更新信息
