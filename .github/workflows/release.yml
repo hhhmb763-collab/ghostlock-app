@@ -88,7 +88,7 @@ jobs:
           export ONDK_HOME="${{ runner.temp }}/ondk"
           export ANDROID_NDK_HOME="$ONDK_HOME"
           export NDK_ROOT="$ONDK_HOME"
-          ./gradlew :app:testReleaseUnitTest --no-daemon
+          ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build Release APK
         env:
