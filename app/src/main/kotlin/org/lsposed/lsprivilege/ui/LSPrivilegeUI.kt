@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -189,6 +190,7 @@ interface LSPrivilegeActions {
     fun onStatusClick()
     fun onCloseExecutionSheet()
     fun onCopyLogs()
+    fun onExportLogs()
     fun onImportOffsetsHocon()
     fun onImportOffsetsJson()
     fun onDocumentsResult(request: DocumentRequest, uris: List<String>)
@@ -445,12 +447,21 @@ private fun LSPrivilegeExecutionSheet(
         allowDismiss = state.executionSheetDismissible,
         onDismissRequest = actions::onCloseExecutionSheet,
         startAction = {
-            IconButton(onClick = actions::onCopyLogs) {
-                Icon(
-                    imageVector = MiuixIcons.Copy,
-                    contentDescription = stringResource(R.string.action_copy),
-                    tint = MiuixTheme.colorScheme.onBackground,
-                )
+            Row {
+                IconButton(onClick = actions::onCopyLogs) {
+                    Icon(
+                        imageVector = MiuixIcons.Copy,
+                        contentDescription = stringResource(R.string.action_copy),
+                        tint = MiuixTheme.colorScheme.onBackground,
+                    )
+                }
+                IconButton(onClick = actions::onExportLogs) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = stringResource(R.string.action_export_log),
+                        tint = MiuixTheme.colorScheme.onBackground,
+                    )
+                }
             }
         },
         endAction = {

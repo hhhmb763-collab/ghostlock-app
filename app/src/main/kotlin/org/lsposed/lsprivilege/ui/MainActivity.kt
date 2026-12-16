@@ -49,6 +49,24 @@ class MainActivity : ComponentActivity() {
         viewModel.onDebugExportLocationPicked(uri?.let(::documentTreeRelativePath))
     }
 
+    private var pendingLogText: String? = null
+    private val logDocumentCreator =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+            val text = pendingLogText
+            pendingLogText = null
+            if (uri != null && text != null) {
+                val ok = runCatching {
+                    contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+                        ?: error("no output stream")
+                }.isSuccess
+                Toast.makeText(
+                    this,
+                    if (ok) R.string.log_exported else R.string.export_failed,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+
     private val profileDocumentCreator =
         /* octet-stream, not text/plain: SAF appends ".txt" to a text/plain
          * document whose name is not a recognised text extension, which turned
@@ -104,6 +122,11 @@ class MainActivity : ComponentActivity() {
 
             is LSPrivilegeEffect.CreateProfileDocument ->
                 profileDocumentCreator.launch(effect.suggestedName)
+
+            is LSPrivilegeEffect.CreateLogDocument -> {
+                pendingLogText = effect.text
+                logDocumentCreator.launch(effect.suggestedName)
+            }
 
             is LSPrivilegeEffect.Share -> shareOffsets(effect.uri.toUri())
             is LSPrivilegeEffect.Toast -> Toast.makeText(this, effect.resourceId, Toast.LENGTH_SHORT).show()
@@ -174,6 +197,7 @@ private fun LSPrivilegeRoute(
             override fun onStatusClick() = viewModel.onStatusClick()
             override fun onCloseExecutionSheet() = viewModel.onCloseExecutionSheet()
             override fun onCopyLogs() = viewModel.copyLogs()
+            override fun onExportLogs() = viewModel.exportLogs()
             override fun onImportOffsetsHocon() = viewModel.importOffsetsHocon()
             override fun onImportOffsetsJson() = viewModel.importOffsetsJson()
             override fun onDocumentsResult(request: DocumentRequest, uris: List<String>) =

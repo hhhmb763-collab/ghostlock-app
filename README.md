@@ -16,6 +16,13 @@ If Shizuku is enabled, start it with ADB before running LSPrivilege. Tap LSPrivi
 
 Any root manager that ships `libksud.so` or `libapd.so` provides `ksud`/`apd` for module loading. The built-in list (KernelSU, SukiSU Ultra, ReSukiSU, BakaSU, KowSU, APatch) is auto-detected, and other managers can be picked in **Settings → Root manager**. Without `ksud`/`apd`, W1/W2 still grant uid 0 but no module is loaded.
 
+## Honor ALIN 9.0.0.230 candidate profile (this fork)
+
+- Firmware `ALIN-LGRP1-CHN 9.0.0.230` (MagicOS 9.0.0.230), kernel `5.10.236-android12-9-g4b262e5255ed`, KernelSU KMI `android12-5.10`.
+- The profile was derived statically from the official OTA `boot.img` (kallsyms, init_task/init_cred data, disassembly) and is **not yet verified on hardware**; it may fail or reboot the device. Back up first, test on a cold boot, run once per boot, and reboot before retrying.
+- Order: install the KernelSU manager, start Shizuku and grant access from the LSPrivilege status card, confirm the kernel match in the app, then tap Run. The log sheet can copy or export the log as a text file.
+- Temporary root / the KernelSU LKM lasts for one boot only.
+
 ## Add a kernel profile
 
 You can import a profile without rebuilding the app:

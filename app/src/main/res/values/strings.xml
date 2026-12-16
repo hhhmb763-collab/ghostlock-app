@@ -63,6 +63,8 @@
     <string name="action_close">Close</string>
     <string name="action_back">Back</string>
     <string name="copied">Log copied</string>
+    <string name="action_export_log">Export log</string>
+    <string name="log_exported">Log exported</string>
     <string name="log_title">Log</string>
     <string name="device_label">Device</string>
     <string name="kernel_label">Kernel</string>

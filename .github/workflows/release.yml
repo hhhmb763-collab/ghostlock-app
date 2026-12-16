@@ -1,0 +1,132 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create (e.g. v1.2-honor-alin.1)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  ONDK_VERSION: "r30.1"
+
+jobs:
+  release:
+    name: Build signed release APK and publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          java-version: 21
+          distribution: zulu
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            build/extract
+          key: cargo-${{ runner.os }}-${{ hashFiles('tools/extract_rs/Cargo.lock') }}
+
+      - name: Test extractor
+        working-directory: tools/extract_rs
+        run: |
+          cargo test --release --features http
+          cargo build --release --features http
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache ONDK
+        id: ondk-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ondk
+          key: ondk-${{ env.ONDK_VERSION }}-linux
+
+      - name: Download ONDK
+        if: steps.ondk-cache.outputs.cache-hit != 'true'
+        run: |
+          url="https://github.com/topjohnwu/ondk/releases/download/${ONDK_VERSION}/ondk-${ONDK_VERSION}-linux.tar.xz"
+          mkdir -p "${{ runner.temp }}/ondk"
+          curl -fL "$url" -o "${{ runner.temp }}/ondk.tar.xz"
+          tar -C "${{ runner.temp }}/ondk" --strip-components=1 -xf "${{ runner.temp }}/ondk.tar.xz"
+
+      - name: Link ONDK Rust toolchain
+        run: rustup toolchain link ondk "${{ runner.temp }}/ondk/toolchains/rust"
+
+      - name: Decode Android signing key
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: echo "$SIGNING_KEY" | base64 -d > keystore.jks
+
+      - name: Build LSPrivilege binary
+        run: |
+          export ANDROID_NDK_HOME="${{ runner.temp }}/ondk"
+          export NDK_ROOT="$ANDROID_NDK_HOME"
+          make -C src lsprivilege
+          "${{ runner.temp }}/ondk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-all build/native/lsprivilege || true
+
+      - name: Unit tests
+        run: |
+          export ONDK_HOME="${{ runner.temp }}/ondk"
+          export ANDROID_NDK_HOME="$ONDK_HOME"
+          export NDK_ROOT="$ONDK_HOME"
+          ./gradlew :app:testReleaseUnitTest --no-daemon
+
+      - name: Build Release APK
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          export ONDK_HOME="${{ runner.temp }}/ondk"
+          export ANDROID_NDK_HOME="$ONDK_HOME"
+          export NDK_ROOT="$ONDK_HOME"
+          export KEYSTORE_PATH="../keystore.jks"
+          ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Package release assets
+        run: |
+          set -e
+          tag="${{ inputs.tag || github.ref_name }}"
+          mkdir -p dist
+          apk=$(ls build/app/outputs/apk/release/*.apk | head -1)
+          cp "$apk" "dist/LSPrivilege-${tag}-arm64.apk"
+          cp app/src/main/assets/kernel_profiles/5.10.236-android12-9-g4b262e5255ed.conf \
+             dist/5.10.236-android12-9-g4b262e5255ed.conf
+          cd dist && sha256sum ./* > SHA256SUMS && cat SHA256SUMS
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          notes_file=release-notes.md
+          if [ ! -f "$notes_file" ]; then
+            echo "LSPrivilege $tag" > "$notes_file"
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+          else
+            gh release create "$tag" dist/* \
+              --title "LSPrivilege $tag (Honor ALIN 9.0.0.230 / KernelSU)" \
+              --notes-file "$notes_file" \
+              --target "$GITHUB_SHA"
+          fi

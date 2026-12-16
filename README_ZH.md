@@ -16,6 +16,13 @@ LSPrivilege 是一款面向 Android 的模块化内核临时提权工具，用�
 
 任何自带 `libksud.so` 或 `libapd.so` 的 root 管理器都可提供 `ksud`/`apd` 用于加载模块。内置列表（KernelSU、SukiSU Ultra、ReSukiSU、BakaSU、KowSU、APatch）会自动检测；其他管理器可在 **设置 → 根管理器** 中手动选择。缺 `ksud`/`apd` 时 W1/W2 仍可拿到 uid 0，但不会加载模块。
 
+## 荣耀 ALIN 9.0.0.230 候选适配（本 fork）
+
+- 固件：`ALIN-LGRP1-CHN 9.0.0.230`（MagicOS 9.0.0.230），内核 `5.10.236-android12-9-g4b262e5255ed`，KernelSU KMI `android12-5.10`。
+- profile 由官方 OTA `boot.img` 静态推导（kallsyms + init_task/init_cred 数据 + 关键函数反汇编），**尚未真机验证**，可能失败甚至重启；请先备份，冷机测试，一次开机只运行一次，失败后重启再试。
+- 顺序：先装 KernelSU 管理器 → 启动 Shizuku 并在 LSPrivilege 状态卡授权 → 打开本 App 确认内核适配通过 → 点击执行（一键提权）→ 查看日志，日志页顶部可复制或导出为文本文件。
+- 临时 root / KernelSU LKM 仅本次开机有效，重启后需重新执行。
+
 ## 添加内核 profile
 
 无需重新打包 App 即可导入 profile：

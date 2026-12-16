@@ -37,6 +37,7 @@ sealed interface LSPrivilegeEffect {
     data class PickDocument(val request: DocumentRequest) : LSPrivilegeEffect
     data object PickDebugFolder : LSPrivilegeEffect
     data class CreateProfileDocument(val suggestedName: String) : LSPrivilegeEffect
+    data class CreateLogDocument(val suggestedName: String, val text: String) : LSPrivilegeEffect
     data class Share(val uri: String) : LSPrivilegeEffect
     data class Toast(val resourceId: Int) : LSPrivilegeEffect
     data class Clipboard(val text: String) : LSPrivilegeEffect
@@ -933,6 +934,13 @@ class LSPrivilegeViewModel(
         val text = state.value.logLines.joinToString(separator = "") { it.text }
         send(LSPrivilegeEffect.Clipboard(text))
         send(LSPrivilegeEffect.Toast(R.string.copied))
+    }
+
+    fun exportLogs() {
+        val text = state.value.logLines.joinToString(separator = "") { it.text }
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+            .format(java.util.Date())
+        send(LSPrivilegeEffect.CreateLogDocument("lsprivilege-log-$stamp.txt", text))
     }
 
     fun importOffsetsHocon() =
