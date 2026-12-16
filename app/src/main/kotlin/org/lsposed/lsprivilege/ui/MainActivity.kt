@@ -26,7 +26,7 @@ import org.lsposed.lsprivilege.R
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<LSPrivilegeViewModel> {
         viewModelFactory {
-            initializer { LSPrivilegeViewModel((application as LSPrivilegeApplication).createRepository()) }
+            initializer { LSPrivilegeViewModel((application as LSPrivilegeApplication).createRepository(), applicationContext) }
         }
     }
 

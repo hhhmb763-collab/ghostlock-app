@@ -1,10 +1,13 @@
 package org.lsposed.lsprivilege.ui
 
+import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import org.lsposed.lsprivilege.BuildConfig
 import org.lsposed.lsprivilege.R
+import org.lsposed.lsprivilege.data.GithubSupport
 import org.lsposed.lsprivilege.domain.model.CpuPair
 import org.lsposed.lsprivilege.domain.model.KernelSnapshot
 import org.lsposed.lsprivilege.domain.model.LogTone
@@ -57,6 +60,7 @@ private enum class ParseDialogStage { Mode, Attach }
 
 class LSPrivilegeViewModel(
     private val repository: LSPrivilegeRepository,
+    private val appContext: Context? = null,
 ) : ViewModel() {
     private val effectChannel = Channel<LSPrivilegeEffect>(Channel.BUFFERED)
     private val mutableState = MutableStateFlow(LSPrivilegeUiState())
@@ -918,11 +922,30 @@ class LSPrivilegeViewModel(
                 val code = runExploitUseCase(pair, useShizuku, ::appendLog)
                 appendLog(if (code == 0) "result: exploit completed" else "result: exploit failed (exit code=$code)")
                 appendLog("exit code=$code")
+                if (code != 0) maybeUploadErrorLog(code)
             } finally {
                 endOperation()
                 send(LSPrivilegeEffect.KeepScreenAwake(false))
             }
         }
+    }
+
+    /** Auto-upload the error log as a GitHub issue when enabled + token saved. */
+    private fun maybeUploadErrorLog(code: Int) {
+        val context = appContext ?: return
+        if (!GithubSupport.autoUpload(context)) return
+        if (GithubSupport.token(context).isEmpty()) {
+            appendLog("github: auto-upload skipped (no token saved in About)")
+            return
+        }
+        val log = state.value.logLines.joinToString(separator = "") { it.text }
+        appendLog("github: uploading error log...")
+        val url = GithubSupport.uploadLogIssue(
+            context,
+            "[auto] exploit failed exit=$code v${BuildConfig.VERSION_NAME}",
+            log,
+        )
+        appendLog(if (url != null) "github: log uploaded $url" else "github: log upload failed")
     }
 
     fun onCloseExecutionSheet() {

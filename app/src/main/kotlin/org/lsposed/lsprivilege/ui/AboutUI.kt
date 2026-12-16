@@ -14,13 +14,19 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.colorResource
@@ -30,7 +36,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.lsposed.lsprivilege.BuildConfig
+import org.lsposed.lsprivilege.data.GithubSupport
 import org.lsposed.lsprivilege.R
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -44,7 +54,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -143,6 +156,13 @@ internal fun AboutScreen(onBack: () -> Unit) {
                 }
             }
 
+            item(key = "github-title") {
+                SmallTitle(text = "更新与日志上传")
+            }
+            item(key = "github") {
+                GithubSection()
+            }
+
             item(key = "project-title") {
                 SmallTitle(text = stringResource(R.string.about_project))
             }
@@ -231,5 +251,93 @@ private fun AboutLink(title: String, summary: String, onClick: () -> Unit) {
             .padding(bottom = 12.dp)
     ) {
         ArrowPreference(title = title, summary = summary, onClick = onClick)
+    }
+}
+
+
+@Composable
+private fun GithubSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("当前版本 v${BuildConfig.VERSION_NAME}") }
+    var update by remember { mutableStateOf<GithubSupport.ReleaseInfo?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var autoUpload by remember { mutableStateOf(GithubSupport.autoUpload(context)) }
+    var token by remember { mutableStateOf(GithubSupport.token(context)) }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 12.dp),
+    ) {
+        Column {
+            ArrowPreference(
+                title = "检测更新",
+                summary = status,
+                onClick = {
+                    if (busy) return@ArrowPreference
+                    busy = true
+                    status = "正在检测..."
+                    scope.launch {
+                        val latest = withContext(Dispatchers.IO) { GithubSupport.latestRelease() }
+                        busy = false
+                        when {
+                            latest == null -> status = "检测失败，请检查网络"
+                            GithubSupport.isNewer(latest.tag, BuildConfig.VERSION_NAME) -> {
+                                update = latest
+                                status = "发现新版本 ${latest.tag}，点下方按钮下载安装"
+                            }
+                            else -> status = "已是最新版本 ${latest.tag}"
+                        }
+                    }
+                },
+            )
+            update?.let { info ->
+                TextButton(
+                    text = if (busy) "下载中..." else "下载并安装 ${info.tag}",
+                    onClick = {
+                        if (busy || info.apkUrl.isEmpty()) return@TextButton
+                        busy = true
+                        scope.launch {
+                            val file = withContext(Dispatchers.IO) {
+                                GithubSupport.downloadApk(context, info.apkUrl, info.tag)
+                            }
+                            busy = false
+                            if (file != null) {
+                                GithubSupport.installApk(context, file)
+                            } else {
+                                Toast.makeText(context, "下载失败", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+            }
+            SwitchPreference(
+                checked = autoUpload,
+                onCheckedChange = {
+                    autoUpload = it
+                    GithubSupport.setAutoUpload(context, it)
+                },
+                title = "报错日志自动上传 GitHub",
+                summary = "提权失败后自动创建 Issue（需下方 Token）",
+            )
+            TextField(
+                value = token,
+                onValueChange = {
+                    token = it
+                    GithubSupport.setToken(context, it)
+                },
+                label = "GitHub Token（Issues 写入权限）",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Text(
+                text = "Token 在 GitHub Settings → Developer settings → Fine-grained tokens 创建，" +
+                    "只授权本仓库 Issues 读写，粘贴到这里即可，之后报错会自动上传不用复制。",
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
     }
 }

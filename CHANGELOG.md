@@ -2,6 +2,30 @@
 
 每发布一个版本，在此新增一节 `## <tag>`，Release 发布时自动取该节作为发布说明。
 
+## v1.2-honor-alin.4
+
+### 本版更新信息
+
+- 修复 alin.3 构建报错：profile 顶层 `compact_waiter` 不被校验
+  接受（unknown top-level key），已移除；compact 传递靠 alin.3
+  的 Kotlin 映射修正（route 节字段直达 native）。
+- 新增内置更新检测：关于页「检测更新」查 GitHub Releases，
+  有新版可直接下载 APK 并拉起安装。
+- 新增报错日志自动上传 GitHub：关于页填入自己的 fine-grained
+  Token（仅本仓库 Issues 读写）并开启开关后，提权失败自动
+  创建 Issue 上传日志，不用再手动复制。
+- 版本号随 tag 更新：versionName `1.2-honor-alin.4`。
+
+### 使用顺序
+
+1. 覆盖安装本版 APK，重启冷机后测试提权。
+2. 关于页可检测更新；填 Token 后报错自动上传。
+
+### 风险
+
+- 仍为候选适配，尚未真机验证成功；失败请重启再试。
+- 临时 root / KernelSU LKM 仅本次开机有效。
+
 ## v1.2-honor-alin.3
 
 ### 本版更新信息
