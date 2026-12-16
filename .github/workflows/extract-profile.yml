@@ -63,6 +63,27 @@ jobs:
             --format json --out offsets.json 2>&1 | tee extract-json.log || true
           cat offsets.json 2>/dev/null || true
 
+      - name: Dump kallsyms and disassemble geometry functions
+        if: always()
+        run: |
+          mkdir -p parts
+          cargo run --release --features http --manifest-path tools/extract_rs/Cargo.toml \
+            --example extract_parts -- "${{ inputs.ota_url }}" parts boot || true
+          ls -lh parts || true
+          if [ -f parts/boot.img ]; then
+            cargo run -q --release --features http --manifest-path tools/extract_rs/Cargo.toml \
+              --example dump_symbols -- parts/boot.img > symbols.txt || true
+            wc -l symbols.txt || true
+            cargo run -q --release --features http --manifest-path tools/extract_rs/Cargo.toml \
+              --example disasm_func -- parts/boot.img \
+              remove_waiter rt_mutex_adjust_pi task_blocks_on_rt_mutex \
+              rt_mutex_adjust_prio_chain __secure_computing seccomp_can_sync_threads \
+              core_sys_select futex_wait_requeue_pi ip_setsockopt ip_mc_source \
+              __set_task_comm get_task_comm task_nice set_user_nice \
+              > disasm.txt 2>&1 || true
+            wc -l disasm.txt || true
+          fi
+
       - name: Upload profile
         if: always()
         uses: actions/upload-artifact@v7
@@ -74,4 +95,6 @@ jobs:
             analysis.txt
             extract-conf.log
             extract-json.log
+            symbols.txt
+            disasm.txt
           if-no-files-found: warn
