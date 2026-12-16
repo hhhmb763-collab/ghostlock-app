@@ -14,7 +14,11 @@ plugins {
 layout.buildDirectory.set(rootProject.layout.buildDirectory.dir("app"))
 
 val appName = "LSPrivilege"
-val appVersionName = "1.2"
+// Release builds inject APP_VERSION_NAME from the git tag (see
+// .github/workflows/release.yml) so every published release bumps the
+// version; local/dev builds fall back to the base version.
+val appVersionName = System.getenv("APP_VERSION_NAME")
+    ?.trim()?.removePrefix("v")?.takeIf { it.isNotEmpty() } ?: "1.2"
 
 val gitVersionCode = runCatching {
     providers.exec {

@@ -86,6 +86,7 @@ jobs:
 
       - name: Build Release APK
         env:
+          APP_VERSION_NAME: ${{ inputs.tag || github.ref_name }}
           KEYSTORE_PASS: ${{ secrets.KEY_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -113,6 +114,17 @@ jobs:
         run: |
           tag="${{ inputs.tag || github.ref_name }}"
           notes_file=release-notes.md
+          # Per-version update info: prefer the CHANGELOG section for this tag.
+          if [ -f CHANGELOG.md ]; then
+            awk -v tag="$tag" '
+              $0 == "## " tag {found=1; print; next}
+              found && /^## / {exit}
+              found {print}
+            ' CHANGELOG.md > changelog-section.md
+            if [ -s changelog-section.md ]; then
+              { echo "# LSPrivilege $tag"; echo; cat changelog-section.md; } > "$notes_file"
+            fi
+          fi
           if [ ! -f "$notes_file" ]; then
             echo "LSPrivilege $tag" > "$notes_file"
           fi
